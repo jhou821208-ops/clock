@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>软萌可爱小闹钟</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 圆润可爱字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Tone.js 用于生成可爱的合成器铃声，无需外部音频文件 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Fredoka"', '"Noto Sans SC"', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FFFDF9',
+                        peach: '#FFB5A7',
+                        'peach-dark': '#F89685',
+                        mint: '#B8E0D2',
+                        'mint-dark': '#95D5B2',
+                        lavender: '#D8E2DC',
+                        berry: '#F28482',
+                        cocoa: '#5E503F',
+                        'cocoa-light': '#8A7968'
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2.5s infinite',
+                        'wiggle': 'wiggle 0.4s ease-in-out infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-6deg) scale(1.05)' },
+                            '50%': { transform: 'rotate(6deg) scale(1.05)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-6px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自定义滚动条与基础样式 */
+        body {
+            background-color: #FFF5F2;
+            background-image: radial-gradient(#FFD6CC 1.5px, transparent 1.5px), radial-gradient(#FFD6CC 1.5px, #FFF5F2 1.5px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+        }
+        /* 隐藏数字输入框的默认箭头 */
+        input[type="time"]::-webkit-calendar-picker-indicator {
+            filter: invert(35%) sepia(15%) saturate(750%) hue-rotate(350deg) brightness(95%) contrast(90%);
+            cursor: pointer;
+        }
+        /* 拟物可爱按钮按压效果 */
+        .btn-cute {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(94, 80, 63, 0.2);
+        }
+        .btn-cute:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(94, 80, 63, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-cocoa flex flex-col items-center justify-center p-4 sm:p-6 select-none">
+
+    <!-- 主容器卡片 -->
+    <main class="w-full max-w-md bg-cream rounded-[2.5rem] shadow-[0_12px_30px_rgba(242,132,130,0.2)] border-4 border-peach/60 p-6 sm:p-8 relative overflow-hidden">
+        
+        <!-- 顶部装饰：小耳朵造型 -->
+        <div class="flex justify-between items-center mb-2">
+            <span class="inline-flex items-center gap-1.5 bg-mint/40 text-cocoa text-xs font-bold px-3 py-1 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                元气满满每一天
+            </span>
+            <!-- 音效测试/开启提示按钮 -->
+            <button id="audioUnlockBtn" onclick="unlockAudio()" class="text-xs bg-peach/30 hover:bg-peach/50 text-cocoa px-3 py-1 rounded-full font-medium transition flex items-center gap-1" title="点击测试并激活声音权限">
+                <span>🔔</span> <span id="audioStatusText">点击试听铃声</span>
+            </button>
+        </div>
+
+        <!-- 可爱小熊/猫咪时钟头部区域 -->
+        <div class="relative mt-4 mb-6 flex flex-col items-center">
+            <!-- SVG 可爱小熊时钟表情 -->
+            <div id="mascotContainer" class="w-24 h-24 animate-float transition-transform">
+                <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-sm">
+                    <!-- 左耳 -->
+                    <circle cx="28" cy="30" r="16" fill="#F89685" />
+                    <circle cx="28" cy="30" r="9" fill="#FFD6CC" />
+                    <!-- 右耳 -->
+                    <circle cx="92" cy="30" r="16" fill="#F89685" />
+                    <circle cx="92" cy="30" r="9" fill="#FFD6CC" />
+                    <!-- 脸部 -->
+                    <ellipse cx="60" cy="65" rx="45" ry="40" fill="#FFB5A7" />
+                    <!-- 腮红 -->
+                    <ellipse cx="32" cy="70" rx="8" ry="5" fill="#F28482" opacity="0.6" />
+                    <ellipse cx="88" cy="70" rx="8" ry="5" fill="#F28482" opacity="0.6" />
+                    <!-- 眼睛 -->
+                    <g id="mascotEyes">
+                        <circle cx="42" cy="58" r="5" fill="#5E503F" />
+                        <circle cx="43.5" cy="56.5" r="1.8" fill="#FFFFFF" />
+                        <circle cx="78" cy="58" r="5" fill="#5E503F" />
+                        <circle cx="79.5" cy="56.5" r="1.8" fill="#FFFFFF" />
+                    </g>
+                    <!-- 鼻子与嘴巴 -->
+                    <ellipse cx="60" cy="68" rx="12" ry="9" fill="#FFFDF9" />
+                    <ellipse cx="60" cy="65" rx="4.5" ry="3" fill="#5E503F" />
+                    <path id="mascotMouth" d="M 54 71 Q 60 76 66 71" stroke="#5E503F" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                </svg>
+            </div>
+
+            <!-- 当前实时时间显示 -->
+            <div class="bg-[#FFF0EC] border-2 border-peach/50 rounded-3xl px-6 py-4 w-full text-center shadow-inner mt-1">
+                <div id="dateDisplay" class="text-xs sm:text-sm font-medium text-cocoa-light tracking-wider mb-1">
+                    2026年12月2日 星期三
+                </div>
+                <div class="flex items-baseline justify-center gap-1 font-bold text-cocoa">
+                    <span id="timeHours" class="text-5xl sm:text-6xl tracking-tight">00</span>
+                    <span class="text-4xl sm:text-5xl text-berry animate-pulse">:</span>
+                    <span id="timeMinutes" class="text-5xl sm:text-6xl tracking-tight">00</span>
+                    <span id="timeSeconds" class="text-xl sm:text-2xl text-cocoa-light ml-1 w-8 text-left">00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加新闹钟表单区域 -->
+        <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-lavender mb-6 shadow-sm">
+            <h2 class="text-sm font-bold text-cocoa mb-3 flex items-center gap-1.5">
+                <span>⏰</span> 添加新闹钟
+            </h2>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                <!-- 时间选择器 -->
+                <div>
+                    <label class="block text-xs text-cocoa-light mb-1 ml-1">选择时间</label>
+                    <input type="time" id="alarmTimeInput" value="08:00" 
+                        class="w-full bg-[#FFF8F6] border-2 border-peach/60 focus:border-berry focus:outline-none rounded-2xl px-3 py-2 text-lg font-bold text-cocoa text-center">
+                </div>
+                <!-- 铃声选择 -->
+                <div>
+                    <label class="block text-xs text-cocoa-light mb-1 ml-1">可爱铃声</label>
+                    <select id="alarmSoundSelect" 
+                        class="w-full bg-[#FFF8F6] border-2 border-peach/60 focus:border-berry focus:outline-none rounded-2xl px-3 py-2.5 text-sm font-medium text-cocoa">
+                        <option value="musicbox">🎵 八音盒小星星</option>
+                        <option value="marimba">🎶 活力马林巴</option>
+                        <option value="chime">✨ 晨露风铃声</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 闹钟标签输入 -->
+            <div class="mb-4">
+                <input type="text" id="alarmLabelInput" placeholder="输入备注，例如：起床喝水啦~ 🥛" maxlength="20"
+                    class="w-full bg-[#FFF8F6] border-2 border-peach/60 focus:border-berry focus:outline-none rounded-2xl px-4 py-2 text-sm text-cocoa placeholder-cocoa-light/60">
+            </div>
+
+            <!-- 添加按钮 -->
+            <button onclick="addAlarm()" 
+                class="w-full btn-cute bg-berry hover:bg-[#e57371] text-white font-bold py-3 rounded-2xl text-base flex items-center justify-center gap-2 cursor-pointer">
+                <span>➕</span> 设定这个闹钟
+            </button>
+        </div>
+
+        <!-- 闹钟列表区域 -->
+        <div>
+            <div class="flex justify-between items-center mb-3 px-1">
+                <h2 class="text-sm font-bold text-cocoa flex items-center gap-1.5">
+                    <span>📋</span> 我的闹钟列表
+                </h2>
+                <span id="alarmCountBadge" class="text-xs bg-peach/30 text-cocoa px-2.5 py-0.5 rounded-full font-bold">0 个</span>
+            </div>
+
+            <!-- 列表容器 -->
+            <div id="alarmListContainer" class="space-y-3 max-h-60 overflow-y-auto pr-1">
+                <!-- 动态渲染闹钟卡片 -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 自定义提示消息框 (替代 alert) -->
+    <div id="toastMessage" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-cocoa text-white px-5 py-2.5 rounded-full text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
+        <span id="toastIcon">✨</span>
+        <span id="toastText">闹钟已添加！</span>
+    </div>
+
+    <!-- 闹钟响铃全屏弹窗 Modal -->
+    <div id="ringingModal" class="fixed inset-0 bg-cocoa/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-cream border-4 border-berry rounded-[2.5rem] p-8 max-w-sm w-full text-center shadow-2xl transform transition-all">
+            <!-- 摇晃的小熊图标 -->
+            <div class="w-28 h-28 mx-auto mb-4 animate-wiggle">
+                <svg viewBox="0 0 120 120" class="w-full h-full">
+                    <circle cx="28" cy="30" r="16" fill="#F28482" />
+                    <circle cx="92" cy="30" r="16" fill="#F28482" />
+                    <ellipse cx="60" cy="65" rx="45" ry="40" fill="#FFB5A7" />
+                    <!-- 开心弯弯眼 -->
+                    <path d="M 35 58 Q 42 50 49 58" stroke="#5E503F" stroke-width="3.5" fill="none" stroke-linecap="round" />
+                    <path d="M 71 58 Q 78 50 85 58" stroke="#5E503F" stroke-width="3.5" fill="none" stroke-linecap="round" />
+                    <!-- 张大嘴巴喊起床 -->
+                    <ellipse cx="60" cy="73" rx="10" ry="11" fill="#F28482" stroke="#5E503F" stroke-width="2.5" />
+                </svg>
+            </div>
+            
+            <div class="inline-block bg-peach/40 text-cocoa text-xs font-bold px-3 py-1 rounded-full mb-2">
+                时间到啦！
+            </div>
+            <div id="ringingTimeText" class="text-5xl font-bold text-berry mb-2">08:00</div>
+            <p id="ringingLabelText" class="text-base font-medium text-cocoa mb-6">起床喝水啦~</p>
+            
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="snoozeAlarm()" 
+                    class="flex-1 btn-cute bg-mint hover:bg-mint-dark text-cocoa font-bold py-3 px-4 rounded-2xl text-sm cursor-pointer">
+                    💤 再睡 5 分钟
+                </button>
+                <button onclick="stopRinging()" 
+                    class="flex-1 btn-cute bg-berry hover:bg-[#e57371] text-white font-bold py-3 px-4 rounded-2xl text-sm cursor-pointer">
+                    ☀️ 知道啦，起床！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 状态与数据管理
+         */
+        let alarms = [];
+        let activeRingingAlarm = null;
+        let ringLoopInterval = null;
+        let lastTriggeredMinute = ""; // 防止同一分钟内重复触发
+        let audioInitialized = false;
+
+        // 预设默认示例闹钟（如果本地存储为空）
+        const defaultAlarms = [
+            { id: '1', time: '08:00', label: '早安！伸个懒腰 🐱', sound: 'musicbox', enabled: true },
+            { id: '2', time: '14:30', label: '下午茶休息时间 🍰', sound: 'marimba', enabled: false }
+        ];
+
+        /**
+         * 初始化加载
+         */
+        window.onload = function() {
+            loadAlarmsFromStorage();
+            renderAlarms();
+            updateClock();
+            // 每秒更新时钟并检测闹钟
+            setInterval(updateClock, 1000);
+        };
+
+        /**
+         * 从 localStorage 读取闹钟
+         */
+        function loadAlarmsFromStorage() {
+            try {
+                const saved = localStorage.getItem('cute_alarms_v1');
+                if (saved) {
+                    alarms = JSON.parse(saved);
+                } else {
+                    alarms = [...defaultAlarms];
+                    saveAlarmsToStorage();
+                }
+            } catch (e) {
+                console.error("读取存储失败:", e);
+                alarms = [...defaultAlarms];
+            }
+        }
+
+        /**
+         * 保存闹钟到 localStorage
+         */
+        function saveAlarmsToStorage() {
+            try {
+                localStorage.setItem('cute_alarms_v1', JSON.stringify(alarms));
+            } catch (e) {
+                console.error("保存存储失败:", e);
+            }
+        }
+
+        /**
+         * 更新实时时钟显示与触发检测
+         */
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+
+            // 更新数字时钟 DOM
+            document.getElementById('timeHours').textContent = hours;
+            document.getElementById('timeMinutes').textContent = minutes;
+            document.getElementById('timeSeconds').textContent = seconds;
+
+            // 更新日期与星期
+            const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${days[now.getDay()]}`;
+            document.getElementById('dateDisplay').textContent = dateStr;
+
+            // 检查是否匹配任何开启的闹钟（仅在 00 秒时或该分钟未触发过时检查）
+            const currentHM = `${hours}:${minutes}`;
+            if (seconds === '00' && lastTriggeredMinute !== currentHM) {
+                checkAlarms(currentHM);
+            }
+        }
+
+        /**
+         * 检查当前时间是否有闹钟需要响起
+         */
+        function checkAlarms(currentHM) {
+            const matchedAlarm = alarms.find(a => a.enabled && a.time === currentHM);
+            if (matchedAlarm) {
+                lastTriggeredMinute = currentHM;
+                triggerAlarm(matchedAlarm);
+            }
+        }
+
+        /**
+         * 使用 Tone.js 合成可爱铃声 (无需外部音频资源)
+         */
+        async function unlockAudio() {
+            try {
+                await Tone.start();
+                audioInitialized = true;
+                document.getElementById('audioStatusText').textContent = "声音已就绪 ✨";
+                const selectedSound = document.getElementById('alarmSoundSelect').value;
+                playCuteMelody(selectedSound);
+                showToast("🔔", "铃声试听中，声音权限已开启！");
+            } catch (err) {
+                console.error("音频初始化失败:", err);
+                showToast("⚠️", "请点击页面任意处激活音频");
+            }
+        }
+
+        /**
+         * 播放不同风格的可爱旋律
+         */
+        async function playCuteMelody(type) {
+            if (Tone.context.state !== 'running') {
+                await Tone.start();
+            }
+
+            const now = Tone.now();
+
+            if (type === 'musicbox') {
+                // 八音盒清脆音色：小星星片段
+                const synth = new Tone.Synth({
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.8 }
+                }).toDestination();
+                
+                const notes = [
+                    { note: "C5", time: 0 }, { note: "C5", time: 0.3 },
+                    { note: "G5", time: 0.6 }, { note: "G5", time: 0.9 },
+                    { note: "A5", time: 1.2 }, { note: "A5", time: 1.5 },
+                    { note: "G5", time: 1.8 }
+                ];
+                notes.forEach(n => synth.triggerAttackRelease(n.note, "8n", now + n.time));
+
+            } else if (type === 'marimba') {
+                // 活力马林巴跳跃旋律
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.2, sustain: 0.05, release: 0.4 }
+                }).toDestination();
+
+                const notes = [
+                    { note: "E5", time: 0 }, { note: "G5", time: 0.2 },
+                    { note: "C6", time: 0.4 }, { note: "B5", time: 0.65 },
+                    { note: "G5", time: 0.9 }, { note: "E5", time: 1.15 },
+                    { note: "C6", time: 1.4 }
+                ];
+                notes.forEach(n => synth.triggerAttackRelease(n.note, "16n", now + n.time));
+
+            } else {
+                // 晨露风铃声
+                const synth = new Tone.FMSynth({
+                    harmonicity: 3.5,
+                    modulationIndex: 10,
+                    envelope: { attack: 0.01, decay: 0.8, sustain: 0.1, release: 1.2 }
+                }).toDestination();
+
+                const notes = ["C6", "E6", "G6", "B6", "C7"];
+                notes.forEach((n, idx) => {
+                    synth.triggerAttackRelease(n, "8n", now + idx * 0.25);
+                });
+            }
+        }
+
+        /**
+         * 添加新闹钟
+         */
+        function addAlarm() {
+            const timeInput = document.getElementById('alarmTimeInput').value;
+            const labelInput = document.getElementById('alarmLabelInput').value.trim();
+            const soundSelect = document.getElementById('alarmSoundSelect').value;
+
+            if (!timeInput) {
+                showToast("⚠️", "请先选择一个时间哦~");
+                return;
+            }
+
+            // 顺便激活音频上下文，确保响铃时有声音
+            if (!audioInitialized) {
+                Tone.start().then(() => {
+                    audioInitialized = true;
+                    document.getElementById('audioStatusText').textContent = "声音已就绪 ✨";
+                }).catch(() => {});
+            }
+
+            const newAlarm = {
+                id: Date.now().toString(),
+                time: timeInput,
+                label: labelInput || "可爱的小闹钟 ⏰",
+                sound: soundSelect,
+                enabled: true
+            };
+
+            alarms.push(newAlarm);
+            // 按时间先后排序
+            alarms.sort((a, b) => a.time.localeCompare(b.time));
+            
+            saveAlarmsToStorage();
+            renderAlarms();
+
+            // 清空标签输入框
+            document.getElementById('alarmLabelInput').value = '';
+            showToast("🎉", `已设定 ${timeInput} 的闹钟！`);
+        }
+
+        /**
+         * 切换闹钟开关状态
+         */
+        function toggleAlarm(id) {
+            const alarm = alarms.find(a => a.id === id);
+            if (alarm) {
+                alarm.enabled = !alarm.enabled;
+                saveAlarmsToStorage();
+                renderAlarms();
+                showToast(alarm.enabled ? "🔔" : "🔕", alarm.enabled ? `闹钟 ${alarm.time} 已开启` : `闹钟 ${alarm.time} 已关闭`);
+            }
+        }
+
+        /**
+         * 删除闹钟
+         */
+        function deleteAlarm(id) {
+            alarms = alarms.filter(a => a.id !== id);
+            saveAlarmsToStorage();
+            renderAlarms();
+            showToast("🗑️", "闹钟已删除");
+        }
+
+        /**
+         * 渲染闹钟列表
+         */
+        function renderAlarms() {
+            const container = document.getElementById('alarmListContainer');
+            const badge = document.getElementById('alarmCountBadge');
+            badge.textContent = `${alarms.length} 个`;
+
+            if (alarms.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-white/60 rounded-3xl border-2 border-dashed border-peach/50 text-cocoa-light text-sm">
+                        <div class="text-3xl mb-1">💤</div>
+                        还没有设定闹钟哦，快添加一个吧~
+                    </div>
+                `;
+                return;
+            }
+
+            const soundNames = {
+                musicbox: '🎵 八音盒',
+                marimba: '🎶 马林巴',
+                chime: '✨ 风铃声'
+            };
+
+            container.innerHTML = alarms.map(alarm => `
+                <div class="flex items-center justify-between p-4 rounded-3xl border-2 transition-all ${
+                    alarm.enabled 
+                    ? 'bg-white border-peach shadow-sm' 
+                    : 'bg-white/50 border-lavender opacity-65'
+                }">
+                    <div class="flex flex-col">
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl font-bold text-cocoa tracking-tight">${alarm.time}</span>
+                            <span class="text-[11px] bg-[#FFF0EC] text-cocoa-light px-2 py-0.5 rounded-full font-medium">
+                                ${soundNames[alarm.sound] || '🎵 铃声'}
+                            </span>
+                        </div>
+                        <span class="text-xs text-cocoa-light mt-0.5 truncate max-w-[170px] sm:max-w-[200px]">
+                            ${escapeHTML(alarm.label)}
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <!-- 可爱胶囊开关 -->
+                        <button onclick="toggleAlarm('${alarm.id}')" 
+                            aria-label="切换闹钟开关"
+                            class="w-12 h-7 rounded-full p-1 transition-colors duration-200 cursor-pointer flex items-center ${
+                                alarm.enabled ? 'bg-mint-dark' : 'bg-gray-300'
+                            }">
+                            <div class="w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-200 ${
+                                alarm.enabled ? 'translate-x-5' : 'translate-x-0'
+                            }"></div>
+                        </button>
+
+                        <!-- 删除按钮 -->
+                        <button onclick="deleteAlarm('${alarm.id}')" 
+                            title="删除闹钟"
+                            class="w-8 h-8 rounded-full bg-rose-50 hover:bg-rose-100 text-berry flex items-center justify-center transition cursor-pointer">
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * 触发闹钟响铃弹窗与循环铃声
+         */
+        function triggerAlarm(alarm) {
+            activeRingingAlarm = alarm;
+            
+            document.getElementById('ringingTimeText').textContent = alarm.time;
+            document.getElementById('ringingLabelText').textContent = alarm.label;
+            
+            const modal = document.getElementById('ringingModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // 立即播放一次铃声，并每 2.8 秒循环播放
+            playCuteMelody(alarm.sound);
+            if (ringLoopInterval) clearInterval(ringLoopInterval);
+            ringLoopInterval = setInterval(() => {
+                playCuteMelody(alarm.sound);
+            }, 2800);
+        }
+
+        /**
+         * 停止响铃
+         */
+        function stopRinging() {
+            if (ringLoopInterval) {
+                clearInterval(ringLoopInterval);
+                ringLoopInterval = null;
+            }
+            const modal = document.getElementById('ringingModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeRingingAlarm = null;
+            showToast("☀️", "早安！祝你今天也有好心情~");
+        }
+
+        /**
+         * 贪睡功能：推迟 5 分钟后再响
+         */
+        function snoozeAlarm() {
+            if (!activeRingingAlarm) return;
+            
+            const now = new Date();
+            now.setMinutes(now.getMinutes() + 5);
+            const snoozeH = String(now.getHours()).padStart(2, '0');
+            const snoozeM = String(now.getMinutes()).padStart(2, '0');
+            const snoozeTimeStr = `${snoozeH}:${snoozeM}`;
+
+            const snoozeItem = {
+                id: Date.now().toString(),
+                time: snoozeTimeStr,
+                label: `💤 贪睡提醒: ${activeRingingAlarm.label}`,
+                sound: activeRingingAlarm.sound,
+                enabled: true
+            };
+
+            stopRinging();
+            alarms.push(snoozeItem);
+            alarms.sort((a, b) => a.time.localeCompare(b.time));
+            saveAlarmsToStorage();
+            renderAlarms();
+            
+            showToast("💤", `已开启贪睡，将于 ${snoozeTimeStr} 再次提醒你`);
+        }
+
+        /**
+         * 显示底部轻提示 Toast
+         */
+        let toastTimeout;
+        function showToast(icon, text) {
+            const toast = document.getElementById('toastMessage');
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastText').textContent = text;
+            
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2600);
+        }
+
+        /**
+         * 防止 XSS 简单转义
+         */
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+    </script>
+</body>
+</html>
